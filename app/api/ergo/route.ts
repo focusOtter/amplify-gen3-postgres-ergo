@@ -89,7 +89,6 @@ export async function POST(request: Request) {
         ],
         inferenceConfig: {
           maxTokens: 8192,
-          temperature: 0.4,
         },
       }),
     );
