@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useSessionStore } from "@aws-amplifygen3/auth-js/react";
 import { backend } from "@/lib/backend";
 
 type Observation = {
@@ -24,19 +25,13 @@ type ErgoBrief = {
 const BEHAVIORS = ["foraging", "rafting", "playing", "denning", "traveling"];
 
 export default function RiverOpsApp() {
-  const [email, setEmail] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const session = useSessionStore(backend.auth.$store, backend.auth.refetch);
+  const email = session.data?.user?.email ?? null;
+  const refresh = () => {
+    void session.refetch();
+  };
 
-  const refresh = useCallback(() => {
-    backend.auth.getSession().then(({ data }) => {
-      setEmail(data?.session?.user?.email ?? null);
-      setLoading(false);
-    });
-  }, []);
-
-  useEffect(refresh, [refresh]);
-
-  if (loading) return <p className="text-center text-zinc-500">Loading…</p>;
+  if (session.isPending) return <p className="text-center text-zinc-500">Loading…</p>;
   return email ? (
     <Workspace email={email} onSignOut={refresh} />
   ) : (
@@ -111,6 +106,7 @@ function Workspace({ email, onSignOut }: { email: string; onSignOut: () => void 
   const [ergoError, setErgoError] = useState<string | null>(null);
   const [latestBrief, setLatestBrief] = useState<ErgoBrief | null>(null);
   const [askingErgo, setAskingErgo] = useState(false);
+  const observationFormRef = useRef<HTMLFormElement>(null);
 
   const load = useCallback(() => {
     Promise.all([
@@ -142,7 +138,10 @@ function Workspace({ email, onSignOut }: { email: string; onSignOut: () => void 
       observed_at: new Date(String(formData.get("observed_at"))).toISOString(),
     });
     if (error) setError(error.message);
-    else load();
+    else {
+      observationFormRef.current?.reset();
+      load();
+    }
   }
 
   async function deleteObservation(id: number) {
@@ -164,7 +163,9 @@ function Workspace({ email, onSignOut }: { email: string; onSignOut: () => void 
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || "Ergo request failed");
 
-      const title = prompt.length > 70 ? `${prompt.slice(0, 70)}…` : prompt;
+      const promptCharacters = Array.from(prompt);
+      const title =
+        promptCharacters.length > 70 ? `${promptCharacters.slice(0, 70).join("")}…` : prompt;
       const { data, error } = await backend
         .from("ergo_briefs")
         .insert({
@@ -208,7 +209,14 @@ function Workspace({ email, onSignOut }: { email: string; onSignOut: () => void 
 
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="flex flex-col gap-5">
-          <form action={addObservation} className="card flex flex-col gap-3">
+          <form
+            ref={observationFormRef}
+            onSubmit={(event) => {
+              event.preventDefault();
+              void addObservation(new FormData(event.currentTarget));
+            }}
+            className="card flex flex-col gap-3"
+          >
             <div>
               <h2 className="text-lg font-semibold">Log an otter observation</h2>
               <p className="text-sm text-zinc-500">Managed Postgres write path</p>
@@ -266,7 +274,13 @@ function Workspace({ email, onSignOut }: { email: string; onSignOut: () => void 
         </section>
 
         <section className="flex flex-col gap-5">
-          <form action={askErgo} className="card flex flex-col gap-3">
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              void askErgo(new FormData(event.currentTarget));
+            }}
+            className="card flex flex-col gap-3"
+          >
             <div>
               <h2 className="text-lg font-semibold">Ask Amazon Ergo</h2>
               <p className="text-sm text-zinc-500">
