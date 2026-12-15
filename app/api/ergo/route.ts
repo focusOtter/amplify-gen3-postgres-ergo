@@ -39,40 +39,30 @@ export async function POST(request: Request) {
     return Response.json({ error: "A prompt is required." }, { status: 400 });
   }
 
-  const restUrl = new URL(`${normalizedBackendUrl}/rest/ergo_usage_events`);
-  const usageHeaders = {
-    apikey: publishableKey,
-    authorization: `Bearer ${data.session.access_token}`,
-  };
-  const countUrl = new URL(restUrl);
-  countUrl.searchParams.set("select", "id");
-  countUrl.searchParams.set(
-    "created_at",
-    `gte.${new Date(Date.now() - 60 * 60 * 1000).toISOString()}`,
+  const consumeUsageResponse = await fetch(
+    `${normalizedBackendUrl}/rest/rpc/consume_ergo_usage`,
+    {
+      method: "POST",
+      headers: {
+        apikey: publishableKey,
+        authorization: `Bearer ${data.session.access_token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        max_requests: ERGO_REQUESTS_PER_HOUR,
+        usage_model_id: MODEL_ID,
+      }),
+    },
   );
-  const usageCountResponse = await fetch(countUrl, { headers: usageHeaders });
-  if (!usageCountResponse.ok) {
-    return Response.json({ error: "Could not check Ergo usage." }, { status: 500 });
+  if (!consumeUsageResponse.ok) {
+    return Response.json({ error: "Could not record Ergo usage." }, { status: 500 });
   }
-  const recentUsage = (await usageCountResponse.json()) as unknown[];
-  if (recentUsage.length >= ERGO_REQUESTS_PER_HOUR) {
+  const usageAllowed = await consumeUsageResponse.json();
+  if (usageAllowed !== true) {
     return Response.json(
       { error: `Ergo is limited to ${ERGO_REQUESTS_PER_HOUR} requests per hour.` },
       { status: 429 },
     );
-  }
-
-  const recordUsageResponse = await fetch(restUrl, {
-    method: "POST",
-    headers: {
-      ...usageHeaders,
-      "Content-Type": "application/json",
-      Prefer: "return=minimal",
-    },
-    body: JSON.stringify({ model_id: MODEL_ID }),
-  });
-  if (!recordUsageResponse.ok) {
-    return Response.json({ error: "Could not record Ergo usage." }, { status: 500 });
   }
 
   const client = new BedrockRuntimeClient({ region: REGION });
