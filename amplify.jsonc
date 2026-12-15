@@ -14,7 +14,8 @@
       "appName": "Otter River Ops",
       "trustedOrigins": [
         "http://localhost:3000",
-        "https://amplify-gen3-postgres-ergo.amplify.app"
+        "https://amplify-gen3-postgres-ergo.amplify.app",
+        "https://amplify-gen3-postgres-ergo-z90p9g.amplify.app"
       ],
       "emailAndPassword": {
         "enabled": true
