@@ -8,7 +8,7 @@ Users sign in with email/password, save owner-scoped otter field observations in
 
 - **Amplify Gen 3 managed Postgres** through the data API: `otter_observations` and `ergo_briefs` use row-level security with `auth.uid()`.
 - **Built-in Better Auth**: email/password sign-up and sign-in configured in `amplify.jsonc`; no Auth0 or Cognito.
-- **Amazon Ergo on Bedrock**: `POST /api/ergo` verifies the signed-in session, then calls the cross-Region inference profile `us.amazon.ergo-1.0` with the user's observations.
+- **Amazon Ergo on Bedrock**: `POST /api/ergo` verifies the signed-in session, then calls the cross-Region inference profile `us.amazon.ergo-1.0` with the user's observations. Usage is limited to five Ergo requests per user per hour, recorded in the insert-only `ergo_usage_events` table.
 - **Server-side AWS access**: the deployed Amplify backend role invokes Bedrock; no AWS credentials or Bedrock keys are exposed to the browser.
 
 Postgres data branching is intentionally not part of the demo: Amplify Gen 3 Postgres does not support data branches yet, though the team has said it is coming. Preview/prod environments still isolate their own backend databases.
